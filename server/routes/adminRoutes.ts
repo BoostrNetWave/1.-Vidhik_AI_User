@@ -29,7 +29,9 @@ import {
     rejectConsultationPayout,
     getLLMMetrics,
     testLLMConfig,
-    createOrUpdateLLMFeatureConfig
+    createOrUpdateLLMFeatureConfig,
+    getFeatureFlags,
+    updateFeatureFlags
 } from '../controllers/adminController';
 import { protect, adminOnly } from '../middleware/authMiddleware';
 
@@ -74,8 +76,13 @@ router.post('/users/:id/reverify', protect, adminOnly, reverifyUser);
 router.get('/consultations', protect, adminOnly, getAllConsultations);
 router.get('/login-history', protect, adminOnly, getLoginHistory);
 
+// Feature Access Control
+router.get('/features', protect, adminOnly, getFeatureFlags);
+router.put('/features', protect, adminOnly, updateFeatureFlags);
+
 // Public routes (No auth required)
 router.get('/public/config', getConfigs);
+router.get('/public/features', getFeatureFlags);
 router.get('/public/lawyers', getPublicLawyers);
 router.get('/public/lawyers/:id', getPublicLawyerById);
 

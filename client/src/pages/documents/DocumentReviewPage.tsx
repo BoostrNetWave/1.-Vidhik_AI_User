@@ -594,24 +594,6 @@ export default function DocumentReviewPage() {
                                 </Button>
                             </div>
                         </div>
-
-                        {/* Deep Scan & Analysis Preferences */}
-                        <div className="flex items-center justify-between p-4 bg-card rounded-2xl border border-border shadow-xs">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                    <Zap className="h-5 w-5" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-semibold text-foreground">Deep Neural Audit Mode</p>
-                                    <p className="text-xs text-muted-foreground">Comprehensive multi-statute cross-referencing, judicial sensitivity, and extended clause risk assessment.</p>
-                                </div>
-                            </div>
-                            <Switch
-                                checked={isDeepScanEnabled}
-                                onCheckedChange={setIsDeepScanEnabled}
-                            />
-                        </div>
-
                     </div>
 
                     {/* Sidebar: Workspace Documents Quick Access & How it Works */}
@@ -1935,19 +1917,6 @@ export default function DocumentReviewPage() {
                                 </div>
 
                                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-                                    <Button
-                                        className="w-full sm:w-auto h-11 px-6 rounded-xl font-bold bg-primary hover:bg-primary text-sm gap-2 shadow-sm"
-                                        onClick={() => {
-                                            setViewMode('DETAILED');
-                                            const target = document.getElementById('highlight-clause-0') || document.getElementById('clauses-container') || document.querySelector('.prose');
-                                            if (target) {
-                                                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                            }
-                                        }}
-                                    >
-                                        View Analysis
-                                        <ArrowRight className="h-4 w-4" />
-                                    </Button>
                                     <Button
                                         variant="outline"
                                         className="w-full sm:w-auto h-11 px-5 rounded-xl font-bold text-xs gap-2"

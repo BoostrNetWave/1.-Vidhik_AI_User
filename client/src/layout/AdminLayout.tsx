@@ -17,7 +17,8 @@ import {
     Video,
     Search,
     Cpu,
-    BookOpen
+    BookOpen,
+    SlidersHorizontal
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -83,6 +84,7 @@ export default function AdminLayout({ children, userNav }: AdminLayoutProps) {
         { path: '/admin/payments', label: 'Financials & Payouts', icon: CreditCard },
         { path: '/admin/login-history', label: 'Login History', icon: ShieldAlert },
         { path: '/admin/llm-config', label: 'LLM Config', icon: Cpu },
+        { path: '/admin/features', label: 'Feature Access Control', icon: SlidersHorizontal },
         { path: '/admin/system', label: 'System Health', icon: Activity },
     ];
 

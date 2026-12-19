@@ -36,6 +36,10 @@ const signatureFieldSchema = new mongoose.Schema({
         type: Number,
         required: true
     },
+    widthPx: {
+        type: Number,
+        default: 180
+    },
     pageNumber: {
         type: Number,
         default: 1

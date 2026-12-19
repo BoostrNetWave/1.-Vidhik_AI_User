@@ -1001,5 +1001,88 @@ export const createOrUpdateLLMFeatureConfig = async (req: Request, res: Response
     }
 };
 
+export const DEFAULT_FEATURE_FLAGS = {
+    user: {
+        document_generator: true,
+        document_review: true,
+        my_documents: true,
+        digital_signature: true,
+        legal_research: true,
+        lawyer_directory: true,
+        case_management: true,
+        live_consultations: true,
+        billing_plans: true,
+        support_tickets: true,
+    },
+    lawyer: {
+        bookings: true,
+        live_consultations: true,
+        case_management: true,
+        subscription: true,
+        payments: true,
+        blog_posts: true,
+        support: true,
+        website_content: true,
+    }
+};
+
+export const getFeatureFlags = async (_req: Request, res: Response) => {
+    try {
+        const config = await SystemConfig.findOne({ key: 'FEATURE_ACCESS_CONTROL' }).lean();
+        const saved = (config?.value && typeof config.value === 'object') ? config.value : {};
+        const merged = {
+            user: { ...DEFAULT_FEATURE_FLAGS.user, ...(saved.user || {}) },
+            lawyer: { ...DEFAULT_FEATURE_FLAGS.lawyer, ...(saved.lawyer || {}) }
+        };
+        res.json({ success: true, data: merged, updatedAt: config?.updatedAt || null });
+    } catch (error: any) {
+        console.error('Error fetching feature flags:', error);
+        res.status(500).json({ success: false, message: 'Error fetching feature access controls' });
+    }
+};
+
+export const updateFeatureFlags = async (req: Request, res: Response) => {
+    try {
+        const { user = {}, lawyer = {} } = req.body || {};
+
+        const sanitizeMap = (defaults: Record<string, boolean>, incoming: Record<string, any>) => {
+            const result: Record<string, boolean> = {};
+            for (const key of Object.keys(defaults)) {
+                result[key] = typeof incoming[key] === 'boolean' ? incoming[key] : defaults[key];
+            }
+            return result;
+        };
+
+        const existing = await SystemConfig.findOne({ key: 'FEATURE_ACCESS_CONTROL' }).lean();
+        const prevValue = (existing?.value && typeof existing.value === 'object') ? existing.value : {};
+
+        const nextValue = {
+            user: sanitizeMap(DEFAULT_FEATURE_FLAGS.user, { ...(prevValue.user || {}), ...user }),
+            lawyer: sanitizeMap(DEFAULT_FEATURE_FLAGS.lawyer, { ...(prevValue.lawyer || {}), ...lawyer })
+        };
+
+        const updated = await SystemConfig.findOneAndUpdate(
+            { key: 'FEATURE_ACCESS_CONTROL' },
+            {
+                key: 'FEATURE_ACCESS_CONTROL',
+                value: nextValue,
+                category: 'system',
+                description: 'Global feature visibility & access control for User and Lawyer panels'
+            },
+            { new: true, upsert: true }
+        );
+
+        res.json({
+            success: true,
+            message: 'Feature access controls updated successfully',
+            data: updated.value,
+            updatedAt: updated.updatedAt
+        });
+    } catch (error: any) {
+        console.error('Error updating feature flags:', error);
+        res.status(500).json({ success: false, message: 'Error updating feature access controls' });
+    }
+};
+
 
 

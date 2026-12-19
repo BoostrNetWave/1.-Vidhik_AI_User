@@ -20,6 +20,7 @@ import { AdminPayments } from "./components/AdminPayments";
 import { AdminPagesManager } from "./components/AdminPagesManager";
 import { AdminDocumentReviews } from "./components/AdminDocumentReviews";
 import { AdminBlogs } from "./components/AdminBlogs";
+import { AdminFeatureControl } from "./components/AdminFeatureControl";
 
 export default function AdminSettings() {
     const { tab } = useParams();
@@ -244,6 +245,8 @@ export default function AdminSettings() {
                 return <AdminDocumentReviews />;
             case 'login-history':
                 return <AdminLoginHistory history={loginHistory} />;
+            case 'features':
+                return <AdminFeatureControl />;
             default:
                 return <Navigate to="/admin/overview" replace />;
         }

@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Notifications } from "@/components/dashboard/Notifications"
 import { DashboardSearch } from "@/components/dashboard/DashboardSearch"
 import { Logo } from '@/components/brand/Logo';
+import { useFeatureAccess } from '@/context/FeatureAccessContext';
 
 interface DashboardLayoutProps {
     children: React.ReactNode;
@@ -14,6 +15,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children, userNav }: DashboardLayoutProps) {
     const location = useLocation();
     const navigate = useNavigate();
+    const { isUserFeatureEnabled } = useFeatureAccess();
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
 
@@ -106,6 +108,7 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Dashboard</span>
                     </Button>
 
+                    {isUserFeatureEnabled('document_generator') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/document-generator'
@@ -118,7 +121,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <FileText className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>AI Document Generator</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('document_review') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/documents/review'
@@ -131,7 +136,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <CheckSquare className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Document Review</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('my_documents') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/documents/workspace'
@@ -144,7 +151,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <Folder className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>My Documents</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('legal_research') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/research'
@@ -157,7 +166,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <MessageSquare className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Ask Legal Question</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('lawyer_directory') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/lawyers'
@@ -170,7 +181,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <Users className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Lawyer List</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('case_management') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/cases'
@@ -183,7 +196,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <Briefcase className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Case Management</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('live_consultations') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/consultations'
@@ -196,7 +211,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <Video className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Live Consultations</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('billing_plans') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/billing'
@@ -209,7 +226,9 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <CreditCard className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Billing & Plans</span>
                     </Button>
+                    )}
 
+                    {isUserFeatureEnabled('support_tickets') && (
                     <Button
                         variant="ghost"
                         className={`w-full justify-start gap-3 h-10 px-3 rounded-md transition-colors ${location.pathname === '/support' || location.pathname.startsWith('/support')
@@ -222,6 +241,7 @@ export default function DashboardLayout({ children, userNav }: DashboardLayoutPr
                         <LifeBuoy className="h-5 w-5 shrink-0" />
                         <span className={`font-medium text-sm ${isCollapsed ? 'lg:hidden' : 'block'}`}>Support Tickets</span>
                     </Button>
+                    )}
 
                     <div className="pt-4 mt-4 border-t border-slate-200">
                         <Button

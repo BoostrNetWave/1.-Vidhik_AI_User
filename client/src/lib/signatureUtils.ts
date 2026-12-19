@@ -380,6 +380,7 @@ export interface PlacedSignatureField {
     isOwner: boolean;
     xPercent: number;
     yPercent: number;
+    widthPx?: number;
     pageNumber: number;
     status: 'pending' | 'signed';
     signatureHtml?: string;
@@ -428,12 +429,16 @@ export function extractSignatureOverlays(html: string): {
             isOwner: htmlEl.getAttribute('data-is-owner') === 'true',
             xPercent,
             yPercent,
+            widthPx: parseInt(htmlEl.getAttribute('data-width') || '180', 10) || 180,
             pageNumber: parseInt(htmlEl.getAttribute('data-page') || '1', 10) || 1,
             status,
             signatureHtml: status === 'signed' ? htmlEl.innerHTML : undefined,
         });
         htmlEl.remove();
     });
+
+    // Remove footer seal so it is never duplicated
+    doc.body.querySelectorAll('.vidhik-doc-footer-seal').forEach((el) => el.remove());
 
     // Unwrap .vidhik-doc-canvas if present
     const canvasWrapper = doc.body.querySelector('.vidhik-doc-canvas');
@@ -465,20 +470,23 @@ export function renderDocumentWithSignatureOverlays(
     }
 
     const overlayHtml = fields.map((field) => {
+        const widthPx = field.widthPx || 180;
         const inner =
             field.status === 'signed' && field.signatureHtml
-                ? field.signatureHtml.replace(
-                    'class="vidhik-signature-block',
-                    'class="vidhik-signature-block in-slot'
-                )
-                : `<span class="vidhik-pending-field" style="display: block; border: 1.5px dashed #6366f1; background: rgba(238, 242, 255, 0.92); border-radius: 8px; padding: 8px 12px; min-width: 185px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                    <span style="display: block; font-size: 9.5px; font-weight: 700; color: #4338ca; text-transform: uppercase; letter-spacing: 0.4px;">Signature Required</span>
-                    <span style="display: block; font-size: 12px; font-weight: 600; color: #1e293b; margin-top: 2px;">${escapeAttr(field.signerName)}</span>
-                    <span style="display: block; font-size: 10.5px; color: #475569;">${escapeAttr(field.label)}</span>
+                ? field.signatureHtml
+                : `<span class="vidhik-pending-field" style="display: block; border: 1.5px dashed #18181b; background: rgba(255, 255, 255, 0.94); border-radius: 6px; padding: 8px 12px; min-width: 170px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">
+                    <span style="display: block; font-size: 9.5px; font-weight: 700; color: #18181b; text-transform: uppercase; letter-spacing: 0.4px;">Signature Required</span>
+                    <span style="display: block; font-size: 12px; font-weight: 600; color: #0f172a; margin-top: 2px;">${escapeAttr(field.signerName)}</span>
+                    <span style="display: block; font-size: 10.5px; color: #64748b;">${escapeAttr(field.label)}</span>
                 </span>`;
 
-        return `<div class="vidhik-sig-overlay" data-field-id="${escapeAttr(field.fieldId)}" data-role="${escapeAttr(field.role)}" data-label="${escapeAttr(field.label)}" data-signer-name="${escapeAttr(field.signerName)}" data-signer-email="${escapeAttr(field.signerEmail || '')}" data-is-owner="${field.isOwner ? 'true' : 'false'}" data-status="${field.status}" data-page="${field.pageNumber}" style="position: absolute; left: ${field.xPercent.toFixed(2)}%; top: ${field.yPercent.toFixed(2)}%; z-index: 20; max-width: 280px;">${inner}</div>`;
+        return `<div class="vidhik-sig-overlay" data-field-id="${escapeAttr(field.fieldId)}" data-role="${escapeAttr(field.role)}" data-label="${escapeAttr(field.label)}" data-signer-name="${escapeAttr(field.signerName)}" data-signer-email="${escapeAttr(field.signerEmail || '')}" data-is-owner="${field.isOwner ? 'true' : 'false'}" data-status="${field.status}" data-page="${field.pageNumber}" data-width="${widthPx}" style="position: absolute; left: ${field.xPercent.toFixed(2)}%; top: ${field.yPercent.toFixed(2)}%; width: ${widthPx}px; z-index: 20;">${inner}</div>`;
     }).join('');
 
-    return `<div class="vidhik-doc-canvas" style="position: relative; width: 100%;">${baseHtml}${overlayHtml}</div>`;
+    const hasAnySigned = fields.some((f) => f.status === 'signed');
+    const footerSealHtml = hasAnySigned
+        ? `<p class="vidhik-doc-footer-seal" style="margin-top: 32px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; text-align: center; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">This document is digitally signed via VidhikAI.</p>`
+        : '';
+
+    return `<div class="vidhik-doc-canvas" style="position: relative; width: 100%;">${baseHtml}${footerSealHtml}${overlayHtml}</div>`;
 }

@@ -56,6 +56,7 @@ import { saveAs } from 'file-saver';
 import { DocumentPreview, formatToLegalHtml } from '@/components/documents/DocumentPreview';
 import { DigitalSignatureModal } from '@/components/documents/DigitalSignatureModal';
 import { SignaturePlacementStudio } from '@/components/documents/SignaturePlacementStudio';
+import { useFeatureAccess } from '@/context/FeatureAccessContext';
 import { applyOrReplaceSignature } from '@/lib/signatureUtils';
 import { documentReviewService, IDocumentReviewRequest } from '@/services/documentReviewService';
 import { ReviewStatusBanner } from '@/components/documents/ReviewStatusBanner';
@@ -104,6 +105,7 @@ export default function MyDocuments() {
     const [editStatus, setEditStatus] = useState("draft");
     const [isSavingDoc, setIsSavingDoc] = useState(false);
     const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
+    const { isUserFeatureEnabled } = useFeatureAccess();
     const quillRef = useRef<any>(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [docToDelete, setDocToDelete] = useState<any>(null);
@@ -1159,7 +1161,7 @@ export default function MyDocuments() {
                                     <>
                                         <Button
                                             size="sm"
-                                            className="gap-1.5 text-xs bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold shadow-xs h-8 whitespace-nowrap"
+                                            className="gap-1.5 text-xs bg-zinc-900 hover:bg-zinc-800 text-white font-semibold shadow-xs h-8 whitespace-nowrap"
                                             onClick={() => {
                                                 setDocForReview(selectedDoc);
                                                 setIsReviewModalOpen(true);
@@ -1168,15 +1170,17 @@ export default function MyDocuments() {
                                             <Gavel className="h-3.5 w-3.5" />
                                             Request Lawyer Review
                                         </Button>
+                                        {isUserFeatureEnabled('digital_signature') && (
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            className="gap-1.5 text-xs text-indigo-700 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 font-semibold h-8 whitespace-nowrap"
+                                            className="gap-1.5 text-xs text-zinc-900 border-slate-300 bg-white hover:bg-slate-50 font-semibold h-8 whitespace-nowrap"
                                             onClick={() => setIsSignatureModalOpen(true)}
                                         >
                                             <PenTool className="h-3.5 w-3.5" />
                                             Add Digital Signature
                                         </Button>
+                                        )}
                                         <Button
                                             variant="outline"
                                             size="sm"
@@ -1188,16 +1192,18 @@ export default function MyDocuments() {
                                         </Button>
                                     </>
                                 ) : (
+                                    isUserFeatureEnabled('digital_signature') ? (
                                     <Button
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        className="gap-1.5 text-xs h-8 text-indigo-700 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 font-semibold shadow-xs whitespace-nowrap"
+                                        className="gap-1.5 text-xs h-8 text-zinc-900 border-slate-300 bg-white hover:bg-slate-50 font-semibold shadow-xs whitespace-nowrap"
                                         onClick={() => setIsSignatureModalOpen(true)}
                                     >
                                         <PenTool className="h-3.5 w-3.5" />
                                         Add Digital Signature
                                     </Button>
+                                    ) : null
                                 )}
                             </div>
 
@@ -1325,7 +1331,7 @@ export default function MyDocuments() {
                                             size="sm"
                                             variant="outline"
                                             onClick={() => setIsSignatureModalOpen(true)}
-                                            className="gap-1.5 text-xs h-7 text-indigo-700 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 font-semibold"
+                                            className="gap-1.5 text-xs h-7 text-zinc-900 border-slate-300 bg-white hover:bg-slate-50 font-semibold"
                                         >
                                             <PenTool className="h-3.5 w-3.5" />
                                             Add Digital Signature
@@ -1348,7 +1354,7 @@ export default function MyDocuments() {
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        className="gap-1.5 text-xs text-indigo-700 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 font-semibold"
+                                        className="gap-1.5 text-xs text-zinc-900 border-slate-300 bg-white hover:bg-slate-50 font-semibold"
                                         onClick={() => setIsSignatureModalOpen(true)}
                                     >
                                         <PenTool className="h-3.5 w-3.5" />

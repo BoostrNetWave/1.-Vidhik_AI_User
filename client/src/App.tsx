@@ -55,6 +55,7 @@ import MySupportTicketsPage from './pages/support/MySupportTicketsPage'
 import DocumentViewPage from './pages/DocumentViewPage'
 import ContactUs from './pages/ContactUs'
 import PublicSignDocument from './pages/documents/PublicSignDocument'
+import { FeatureAccessProvider, FeatureGuard } from './context/FeatureAccessContext'
 
 import { useEffect } from 'react'
 import { getSocket, registerSocketUser, disconnectSocket } from './lib/socket'
@@ -110,6 +111,7 @@ function App() {
 
     return (
         <BrowserRouter basename="/user">
+            <FeatureAccessProvider>
             <ErrorBoundary>
             <Routes>
                 <Route path="/" element={<Navigate to="/login" replace />} />
@@ -118,69 +120,69 @@ function App() {
                 <Route path="/verify-otp" element={<VerifyEmail />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
-                <Route path="/document-generator" element={<DocumentGeneratorPage />} />
-                <Route path="/document/create" element={<DocumentGenerationPage />} />
+                <Route path="/document-generator" element={<FeatureGuard featureKey="document_generator"><DocumentGeneratorPage /></FeatureGuard>} />
+                <Route path="/document/create" element={<FeatureGuard featureKey="document_generator"><DocumentGenerationPage /></FeatureGuard>} />
 
                 {/* Document Hub - Browse all document types */}
-                <Route path="/documents" element={<DocumentHub />} />
-                <Route path="/documents/hub" element={<DocumentHub />} />
-                <Route path="/documents/workspace" element={<MyDocuments />} />
-                <Route path="/documents/review" element={<DocumentReviewPage />} />
-                <Route path="/document-reviews/:id/consultation" element={<ReviewConsultationRoom />} />
-                <Route path="/document-reviews/:id/meet" element={<ReviewConsultationRoom />} />
-                <Route path="/documents/reviews/:id/meet" element={<ReviewConsultationRoom />} />
-                <Route path="/documents/reviews/:id/consultation" element={<ReviewConsultationRoom />} />
+                <Route path="/documents" element={<FeatureGuard featureKey="document_generator"><DocumentHub /></FeatureGuard>} />
+                <Route path="/documents/hub" element={<FeatureGuard featureKey="document_generator"><DocumentHub /></FeatureGuard>} />
+                <Route path="/documents/workspace" element={<FeatureGuard featureKey="my_documents"><MyDocuments /></FeatureGuard>} />
+                <Route path="/documents/review" element={<FeatureGuard featureKey="document_review"><DocumentReviewPage /></FeatureGuard>} />
+                <Route path="/document-reviews/:id/consultation" element={<FeatureGuard featureKey="document_review"><ReviewConsultationRoom /></FeatureGuard>} />
+                <Route path="/document-reviews/:id/meet" element={<FeatureGuard featureKey="document_review"><ReviewConsultationRoom /></FeatureGuard>} />
+                <Route path="/documents/reviews/:id/meet" element={<FeatureGuard featureKey="document_review"><ReviewConsultationRoom /></FeatureGuard>} />
+                <Route path="/documents/reviews/:id/consultation" element={<FeatureGuard featureKey="document_review"><ReviewConsultationRoom /></FeatureGuard>} />
                 <Route path="/documents/shared/:id" element={<DocumentReviewPage />} />
-                <Route path="/sign/:token" element={<PublicSignDocument />} />
-                <Route path="/workspace" element={<MyDocuments />} />
+                <Route path="/sign/:token" element={<FeatureGuard featureKey="digital_signature"><PublicSignDocument /></FeatureGuard>} />
+                <Route path="/workspace" element={<FeatureGuard featureKey="my_documents"><MyDocuments /></FeatureGuard>} />
 
                 {/* Specific Document Generators */}
-                <Route path="/documents/employment-contract-generator" element={<EmploymentAgreement />} />
-                <Route path="/documents/employment-contract" element={<EmploymentAgreement />} />
-                <Route path="/document/employment-contract" element={<EmploymentAgreement />} />
-                <Route path="/documents/consultant-agreement" element={<ConsultantAgreement />} />
-                <Route path="/documents/nda" element={<NDAAgreement />} />
-                <Route path="/documents/offer-letter" element={<OfferLetterAgreement />} />
-                <Route path="/documents/share-subscription" element={<ShareSubscriptionAgreement />} />
-                <Route path="/documents/board-resolution" element={<BoardResolutionAgreement />} />
-                <Route path="/documents/moa" element={<MOAAgreement />} />
-                <Route path="/documents/aoa" element={<ArticlesOfAssociationAgreement />} />
-                <Route path="/documents/shareholder-resolution" element={<ShareholderResolutionAgreement />} />
-                <Route path="/documents/notice-board-meeting" element={<NoticeBoardMeetingAgreement />} />
-                <Route path="/documents/copyright-assignment" element={<CopyrightAssignmentAgreement />} />
-                <Route path="/documents/minutes-board-meeting" element={<MinutesBoardMeetingAgreement />} />
-                <Route path="/documents/director-appointment" element={<DirectorAppointmentAgreement />} />
-                <Route path="/documents/director-resignation" element={<DirectorResignationAgreement />} />
-                <Route path="/documents/corporate-authorization-letter" element={<CorporateAuthorizationLetterAgreement />} />
-                <Route path="/documents/power-of-attorney-corporate" element={<PowerOfAttorneyCorporateAgreement />} />
-                <Route path="/documents/convertible-note" element={<ConvertibleNoteAgreement />} />
-                <Route path="/documents/esop-plan" element={<ESOPPlanAgreement />} />
-                <Route path="/documents/generate/:docId" element={<DynamicDocumentGenerator />} />
+                <Route path="/documents/employment-contract-generator" element={<FeatureGuard featureKey="document_generator"><EmploymentAgreement /></FeatureGuard>} />
+                <Route path="/documents/employment-contract" element={<FeatureGuard featureKey="document_generator"><EmploymentAgreement /></FeatureGuard>} />
+                <Route path="/document/employment-contract" element={<FeatureGuard featureKey="document_generator"><EmploymentAgreement /></FeatureGuard>} />
+                <Route path="/documents/consultant-agreement" element={<FeatureGuard featureKey="document_generator"><ConsultantAgreement /></FeatureGuard>} />
+                <Route path="/documents/nda" element={<FeatureGuard featureKey="document_generator"><NDAAgreement /></FeatureGuard>} />
+                <Route path="/documents/offer-letter" element={<FeatureGuard featureKey="document_generator"><OfferLetterAgreement /></FeatureGuard>} />
+                <Route path="/documents/share-subscription" element={<FeatureGuard featureKey="document_generator"><ShareSubscriptionAgreement /></FeatureGuard>} />
+                <Route path="/documents/board-resolution" element={<FeatureGuard featureKey="document_generator"><BoardResolutionAgreement /></FeatureGuard>} />
+                <Route path="/documents/moa" element={<FeatureGuard featureKey="document_generator"><MOAAgreement /></FeatureGuard>} />
+                <Route path="/documents/aoa" element={<FeatureGuard featureKey="document_generator"><ArticlesOfAssociationAgreement /></FeatureGuard>} />
+                <Route path="/documents/shareholder-resolution" element={<FeatureGuard featureKey="document_generator"><ShareholderResolutionAgreement /></FeatureGuard>} />
+                <Route path="/documents/notice-board-meeting" element={<FeatureGuard featureKey="document_generator"><NoticeBoardMeetingAgreement /></FeatureGuard>} />
+                <Route path="/documents/copyright-assignment" element={<FeatureGuard featureKey="document_generator"><CopyrightAssignmentAgreement /></FeatureGuard>} />
+                <Route path="/documents/minutes-board-meeting" element={<FeatureGuard featureKey="document_generator"><MinutesBoardMeetingAgreement /></FeatureGuard>} />
+                <Route path="/documents/director-appointment" element={<FeatureGuard featureKey="document_generator"><DirectorAppointmentAgreement /></FeatureGuard>} />
+                <Route path="/documents/director-resignation" element={<FeatureGuard featureKey="document_generator"><DirectorResignationAgreement /></FeatureGuard>} />
+                <Route path="/documents/corporate-authorization-letter" element={<FeatureGuard featureKey="document_generator"><CorporateAuthorizationLetterAgreement /></FeatureGuard>} />
+                <Route path="/documents/power-of-attorney-corporate" element={<FeatureGuard featureKey="document_generator"><PowerOfAttorneyCorporateAgreement /></FeatureGuard>} />
+                <Route path="/documents/convertible-note" element={<FeatureGuard featureKey="document_generator"><ConvertibleNoteAgreement /></FeatureGuard>} />
+                <Route path="/documents/esop-plan" element={<FeatureGuard featureKey="document_generator"><ESOPPlanAgreement /></FeatureGuard>} />
+                <Route path="/documents/generate/:docId" element={<FeatureGuard featureKey="document_generator"><DynamicDocumentGenerator /></FeatureGuard>} />
 
 
-                <Route path="/documents/service-agreement" element={<ServiceAgreement />} />
-                <Route path="/documents/msa" element={<MSAAgreement />} />
-                <Route path="/documents/commercial-lease" element={<CommercialLeaseAgreement />} />
-                <Route path="/documents/residential-lease" element={<ResidentialLeaseAgreement />} />
-                <Route path="/research" element={<LegalResearchPage />} />
-                <Route path="/lawyers" element={<AILawyerList />} />
-                <Route path="/lawyers/:id" element={<LawyerProfile />} />
-                <Route path="/lawyers/booking/:id" element={<LawyerBooking />} />
-                <Route path="/lawyers/booking-success" element={<LawyerBookingSuccess />} />
-                <Route path="/cases" element={<CasesPage />} />
-                <Route path="/cases/:id" element={<CasesPage />} />
-                <Route path="/cases/:id/meet" element={<ConsultationMeeting />} />
-                <Route path="/cases/:id/consultation" element={<ConsultationMeeting />} />
-                <Route path="/consultations" element={<ConsultationsPage />} />
-                <Route path="/consultations/:id/meet" element={<ConsultationRoom />} />
-                <Route path="/consultations/:id/consultation" element={<ConsultationRoom />} />
-                <Route path="/consultation-room/:id" element={<ConsultationRoom />} />
-                <Route path="/billing" element={<BillingPlans />} />
-                <Route path="/billing/checkout" element={<BillingCheckout />} />
+                <Route path="/documents/service-agreement" element={<FeatureGuard featureKey="document_generator"><ServiceAgreement /></FeatureGuard>} />
+                <Route path="/documents/msa" element={<FeatureGuard featureKey="document_generator"><MSAAgreement /></FeatureGuard>} />
+                <Route path="/documents/commercial-lease" element={<FeatureGuard featureKey="document_generator"><CommercialLeaseAgreement /></FeatureGuard>} />
+                <Route path="/documents/residential-lease" element={<FeatureGuard featureKey="document_generator"><ResidentialLeaseAgreement /></FeatureGuard>} />
+                <Route path="/research" element={<FeatureGuard featureKey="legal_research"><LegalResearchPage /></FeatureGuard>} />
+                <Route path="/lawyers" element={<FeatureGuard featureKey="lawyer_directory"><AILawyerList /></FeatureGuard>} />
+                <Route path="/lawyers/:id" element={<FeatureGuard featureKey="lawyer_directory"><LawyerProfile /></FeatureGuard>} />
+                <Route path="/lawyers/booking/:id" element={<FeatureGuard featureKey="lawyer_directory"><LawyerBooking /></FeatureGuard>} />
+                <Route path="/lawyers/booking-success" element={<FeatureGuard featureKey="lawyer_directory"><LawyerBookingSuccess /></FeatureGuard>} />
+                <Route path="/cases" element={<FeatureGuard featureKey="case_management"><CasesPage /></FeatureGuard>} />
+                <Route path="/cases/:id" element={<FeatureGuard featureKey="case_management"><CasesPage /></FeatureGuard>} />
+                <Route path="/cases/:id/meet" element={<FeatureGuard featureKey="case_management"><ConsultationMeeting /></FeatureGuard>} />
+                <Route path="/cases/:id/consultation" element={<FeatureGuard featureKey="case_management"><ConsultationMeeting /></FeatureGuard>} />
+                <Route path="/consultations" element={<FeatureGuard featureKey="live_consultations"><ConsultationsPage /></FeatureGuard>} />
+                <Route path="/consultations/:id/meet" element={<FeatureGuard featureKey="live_consultations"><ConsultationRoom /></FeatureGuard>} />
+                <Route path="/consultations/:id/consultation" element={<FeatureGuard featureKey="live_consultations"><ConsultationRoom /></FeatureGuard>} />
+                <Route path="/consultation-room/:id" element={<FeatureGuard featureKey="live_consultations"><ConsultationRoom /></FeatureGuard>} />
+                <Route path="/billing" element={<FeatureGuard featureKey="billing_plans"><BillingPlans /></FeatureGuard>} />
+                <Route path="/billing/checkout" element={<FeatureGuard featureKey="billing_plans"><BillingCheckout /></FeatureGuard>} />
                 <Route path="/contact" element={<ContactUs />} />
                 <Route path="/contact-us" element={<ContactUs />} />
-                <Route path="/support" element={<MySupportTicketsPage />} />
-                <Route path="/support/tickets" element={<MySupportTicketsPage />} />
+                <Route path="/support" element={<FeatureGuard featureKey="support_tickets"><MySupportTicketsPage /></FeatureGuard>} />
+                <Route path="/support/tickets" element={<FeatureGuard featureKey="support_tickets"><MySupportTicketsPage /></FeatureGuard>} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/admin" element={
                     <AdminProtectedRoute>
@@ -201,6 +203,7 @@ function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </ErrorBoundary>
+            </FeatureAccessProvider>
             <Toaster position="top-center" />
         </BrowserRouter>
     )

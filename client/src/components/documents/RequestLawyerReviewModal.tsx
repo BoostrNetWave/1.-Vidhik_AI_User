@@ -192,14 +192,14 @@ export function RequestLawyerReviewModal({
                                 <p className="text-[11px] text-muted-foreground uppercase tracking-wider">{documentType}</p>
                             </div>
                         </div>
-                        <Badge variant="outline" className="text-xs font-bold bg-white text-indigo-700 border-indigo-200">
+                        <Badge variant="outline" className="text-xs font-bold bg-white text-zinc-900 border-slate-300">
                             AI Generated Draft
                         </Badge>
                     </div>
 
                     {/* How It Works Explainer */}
-                    <div className="bg-indigo-50/70 border border-indigo-200/70 rounded-xl p-3.5 text-xs text-indigo-950 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold text-indigo-950">
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-zinc-900 space-y-1.5">
+                        <div className="flex items-center justify-between font-bold text-zinc-900">
                             <div className="flex items-center gap-1.5">
                                 <ShieldCheck className="h-4 w-4 text-indigo-600" />
                                 How the Lawyer Review Workflow Works:
@@ -284,7 +284,7 @@ export function RequestLawyerReviewModal({
                         <Button
                             type="submit"
                             disabled={isSubmitting}
-                            className="rounded-xl text-xs h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-sm"
+                            className="rounded-xl text-xs h-10 bg-zinc-900 hover:bg-zinc-800 text-white font-bold gap-2 shadow-sm"
                         >
                             {isSubmitting ? (
                                 <>

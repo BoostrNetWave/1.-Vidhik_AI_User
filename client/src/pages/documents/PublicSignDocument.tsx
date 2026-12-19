@@ -229,7 +229,7 @@ export default function PublicSignDocument() {
                                 size="sm"
                                 disabled={isSubmitting}
                                 onClick={() => setIsSignModalOpen(true)}
-                                className="gap-1.5 text-xs h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm"
+                                className="gap-1.5 text-xs h-9 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold shadow-sm"
                             >
                                 {isSubmitting ? (
                                     <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Submitting...</>
@@ -243,7 +243,7 @@ export default function PublicSignDocument() {
             </header>
 
             {field.status === 'pending' && (
-                <div className="bg-indigo-50 border-b border-indigo-100 px-4 py-2 text-center text-xs text-indigo-900 font-medium">
+                <div className="bg-zinc-900 text-white px-4 py-2 text-center text-xs font-medium">
                     Click the highlighted signature box on the document or click <strong>Sign Document Now</strong> above to place your signature.
                 </div>
             )}

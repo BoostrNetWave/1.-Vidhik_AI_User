@@ -122,6 +122,7 @@ export const createOrUpdateSignatureRequest = async (req: Request, res: Response
                 isOwner: Boolean(f.isOwner),
                 xPercent: Number(f.xPercent) || 0,
                 yPercent: Number(f.yPercent) || 0,
+                widthPx: Number(f.widthPx) || 180,
                 pageNumber: Number(f.pageNumber) || 1,
                 status: f.status === 'signed' ? 'signed' : 'pending',
                 signingToken,
@@ -338,8 +339,19 @@ export const submitPublicSignature = async (req: Request, res: Response) => {
             return res.status(404).json({ success: false, message: 'Document no longer exists' });
         }
 
-        // Replace the pending field overlay in Document.content with the signed signature block
-        const updatedContent = replaceOverlayFieldHtml(docRecord.content, targetField.fieldId, signatureHtml);
+        // Replace the pending field overlay in Document.content with the signed signature
+        let updatedContent = replaceOverlayFieldHtml(docRecord.content, targetField.fieldId, signatureHtml);
+        if (!updatedContent.includes('vidhik-doc-footer-seal')) {
+            const sealHtml = `<p class="vidhik-doc-footer-seal" style="margin-top: 32px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; text-align: center; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">This document is digitally signed via VidhikAI.</p>`;
+            if (updatedContent.includes('class="vidhik-doc-canvas"')) {
+                const lastDiv = updatedContent.lastIndexOf('</div>');
+                if (lastDiv !== -1) {
+                    updatedContent = updatedContent.slice(0, lastDiv) + sealHtml + updatedContent.slice(lastDiv);
+                }
+            } else {
+                updatedContent += sealHtml;
+            }
+        }
         docRecord.content = updatedContent;
 
         targetField.status = 'signed';

@@ -383,6 +383,23 @@ export const DigitalSignatureModal: React.FC<DigitalSignatureModalProps> = ({
         }
 
         const verificationId = generateVerificationId();
+        if (hidePlacementSelector) {
+            // Pure signature graphic only (no box, no extra text under the signature)
+            const cleanSigHtml = mode === 'draw' && canvasRef.current
+                ? `<img src="${canvasRef.current.toDataURL('image/png')}" class="sig-img" alt="Signature" style="width: 100%; height: auto; display: block; object-fit: contain;" />`
+                : signatureGraphicHtml.replace(/max-height:\s*65px;\s*max-width:\s*220px;\s*width:\s*auto;/g, 'width: 100%;');
+
+            onInsertSignature(cleanSigHtml, targetSlotId, {
+                signatoryName: cleanName,
+                designation: designation.trim(),
+                organization: organization.trim(),
+                signingDate,
+                verificationId
+            });
+            onClose();
+            return;
+        }
+
         const verificationBadgeHtml = includeVerification ? `
             <span class="sig-badge" style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #059669; background-color: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 6px; border-radius: 4px; margin-top: 6px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
                 <span style="font-weight: 600;">&#10003; Digitally Signed &amp; Verified</span>
@@ -431,7 +448,7 @@ export const DigitalSignatureModal: React.FC<DigitalSignatureModalProps> = ({
         <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
             <DialogContent className="max-w-2xl w-[95vw] max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white rounded-2xl shadow-2xl border border-gray-200">
                 {/* Header */}
-                <DialogHeader className="p-5 border-b bg-gradient-to-r from-slate-50 to-indigo-50/40 shrink-0">
+                <DialogHeader className="p-5 border-b bg-slate-50 shrink-0">
                     <DialogTitle className="flex items-center gap-2.5 text-lg font-bold text-gray-900">
                         <div className="p-2 bg-primary/10 text-primary rounded-lg">
                             <PenTool className="h-5 w-5" />

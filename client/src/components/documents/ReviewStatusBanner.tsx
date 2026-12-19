@@ -140,23 +140,23 @@ export function ReviewStatusBanner({
         const reviewAmount = request.quoteAmount && request.quoteAmount > 0 ? request.quoteAmount : 300;
 
         return (
-            <Card className="border-indigo-200 bg-gradient-to-r from-indigo-50/90 to-blue-50/90 rounded-2xl shadow-sm overflow-hidden">
+            <Card className="border-slate-200 bg-slate-50 rounded-2xl shadow-sm overflow-hidden">
                 <CardContent className="p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                     <div className="flex items-start gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                        <div className="h-10 w-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                             <Gavel className="h-5 w-5" />
                         </div>
                         <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-indigo-950">Expert Lawyer Review</h4>
-                                <Badge className="text-xs font-bold bg-emerald-600 text-white">
+                                <h4 className="text-sm font-bold text-zinc-900">Expert Lawyer Review</h4>
+                                <Badge className="text-xs font-bold bg-zinc-900 text-white">
                                     Fixed Fee: ₹{reviewAmount} INR
                                 </Badge>
-                                <Badge variant="outline" className="text-[10px] bg-white text-indigo-700 border-indigo-200">
+                                <Badge variant="outline" className="text-[10px] bg-white text-zinc-800 border-slate-300">
                                     {request.requestId}
                                 </Badge>
                             </div>
-                            <p className="text-[11.5px] text-indigo-800/80 mt-1 leading-relaxed">
+                            <p className="text-[11.5px] text-slate-600 mt-1 leading-relaxed">
                                 Complete payment of ₹{reviewAmount} via Razorpay to initiate the review. Our verified advocate will inspect, amend, and legally validate your document clauses.
                             </p>
                         </div>
@@ -165,7 +165,7 @@ export function ReviewStatusBanner({
                     <Button
                         onClick={handlePayFee}
                         disabled={isPaying}
-                        className="w-full lg:w-auto shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md gap-2"
+                        className="w-full lg:w-auto shrink-0 bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md gap-2"
                     >
                         {isPaying ? (
                             <>
