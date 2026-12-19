@@ -38,6 +38,7 @@ import { PREVIEW_DESIGN } from '@/components/documents/DocumentPreview';
 import DashboardLayout from "@/layout/DashboardLayout";
 import { UserNav } from "@/components/dashboard/UserNav";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,8 @@ export default function DocumentReviewPage() {
     const [activeHighlightIndex, setActiveHighlightIndex] = useState<number | null>(null);
     const [pinnedClauseIndex, setPinnedClauseIndex] = useState<number | null>(null);
     const [selectedClauseIndex, setSelectedClauseIndex] = useState<number | null>(null);
+    const [editingClauseText, setEditingClauseText] = useState<string>("");
+    const [hasAppliedEdits, setHasAppliedEdits] = useState<boolean>(false);
     const [copiedClauseIdx, setCopiedClauseIdx] = useState<number | null>(null);
     const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
@@ -299,6 +302,96 @@ export default function DocumentReviewPage() {
         } catch (e) {
             toast.error("Failed to copy to clipboard");
         }
+    };
+
+    // Sync editable clause text when user selects a highlighted clause
+    useEffect(() => {
+        if (selectedClauseIndex !== null && analysisData?.highlightedClauses?.[selectedClauseIndex]) {
+            const c = analysisData.highlightedClauses[selectedClauseIndex];
+            setEditingClauseText(c.suggestion || c.text || "");
+        } else {
+            setEditingClauseText("");
+        }
+    }, [selectedClauseIndex, analysisData]);
+
+    // Apply edited clause or AI suggestion straight into the document
+    const handleApplyClauseEdit = (clauseIndex: number, replacementText: string) => {
+        if (!analysisData?.fullText || !analysisData?.highlightedClauses?.[clauseIndex]) return;
+        const cleanReplacement = replacementText.trim();
+        if (!cleanReplacement) {
+            toast.error("Replacement text cannot be empty.");
+            return;
+        }
+
+        const targetClause = analysisData.highlightedClauses[clauseIndex];
+        const originalText: string = targetClause.text || "";
+        let updatedFullText = analysisData.fullText as string;
+
+        if (originalText && updatedFullText.includes(originalText)) {
+            updatedFullText = updatedFullText.replace(originalText, cleanReplacement);
+        } else if (originalText) {
+            // Whitespace-flexible fallback
+            const escaped = originalText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+            const regex = new RegExp(escaped);
+            if (regex.test(updatedFullText)) {
+                updatedFullText = updatedFullText.replace(regex, cleanReplacement);
+            } else {
+                toast.error("Could not locate exact clause text in document.");
+                return;
+            }
+        }
+
+        const updatedClauses = analysisData.highlightedClauses.filter((_: any, idx: number) => idx !== clauseIndex);
+        const nextAnalysisData = {
+            ...analysisData,
+            fullText: updatedFullText,
+            highlightedClauses: updatedClauses,
+        };
+
+        setAnalysisData(nextAnalysisData);
+        setHasAppliedEdits(true);
+        setSelectedClauseIndex(null);
+        setPinnedClauseIndex(null);
+        setActiveHighlightIndex(null);
+        try {
+            sessionStorage.setItem('vidhik_active_review_data', JSON.stringify(nextAnalysisData));
+        } catch {
+            // ignore storage quota errors
+        }
+        toast.success("Document updated with your changes!");
+    };
+
+    const handleDownloadUpdatedDocument = () => {
+        if (!analysisData?.fullText) return;
+        const title = selectedFile?.name?.replace(/\.[^/.]+$/, '') || sourceDocument?.title || 'Reviewed_Document';
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            toast.error('Please allow pop-ups to download the document.');
+            return;
+        }
+        const paragraphs = (analysisData.fullText as string)
+            .split(/\n+/)
+            .map((line: string) => `<p>${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
+            .join('');
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+                <head>
+                    <meta charset="utf-8">
+                    <title>${title}</title>
+                    <style>
+                        @page { size: A4; margin: 20mm; }
+                        body { font-family: 'Times New Roman', serif; color: #0f172a; line-height: 1.65; font-size: 11pt; }
+                        p { margin-bottom: 10px; }
+                    </style>
+                </head>
+                <body>
+                    ${paragraphs}
+                    <script>window.onload = function() { window.print(); setTimeout(function() { window.close(); }, 500); };</script>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
     };
 
     // Navigate between highlighted clauses
@@ -1710,15 +1803,32 @@ export default function DocumentReviewPage() {
                                                                                 </div>
                                                                             )}
 
-                                                                            <div className="flex items-center justify-between pt-2 text-[11px] text-muted-foreground border-t border-border/50">
-                                                                                <span>Click line to pin in side panel</span>
+                                                                            <div className="flex items-center justify-between gap-2 pt-2 text-[11px] text-muted-foreground border-t border-border/50">
+                                                                                {seg.clause.suggestion ? (
+                                                                                    <Button
+                                                                                        size="sm"
+                                                                                        className="h-7 px-3 text-[10px] font-semibold bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg"
+                                                                                        onClick={(e) => {
+                                                                                            e.stopPropagation();
+                                                                                            handleApplyClauseEdit(seg.clauseIndex, seg.clause.suggestion);
+                                                                                        }}
+                                                                                    >
+                                                                                        Apply AI Suggestion
+                                                                                    </Button>
+                                                                                ) : <span />}
                                                                                 <Button 
                                                                                     size="sm" 
                                                                                     variant="outline" 
-                                                                                    className="h-6 px-2.5 text-[10px] font-bold text-primary border-primary/20 hover:bg-primary/5 rounded-lg"
-                                                                                    onClick={() => setSelectedClauseIndex(seg.clauseIndex)}
+                                                                                    className="h-7 px-2.5 text-[10px] font-semibold text-zinc-900 border-slate-300 hover:bg-slate-50 rounded-lg gap-1"
+                                                                                    onClick={(e) => {
+                                                                                        e.stopPropagation();
+                                                                                        setSelectedClauseIndex(seg.clauseIndex);
+                                                                                        setPinnedClauseIndex(null);
+                                                                                        setActiveHighlightIndex(null);
+                                                                                    }}
                                                                                 >
-                                                                                    Inspect in Side Panel
+                                                                                    <FileEdit className="h-3 w-3" />
+                                                                                    Edit &amp; Apply
                                                                                 </Button>
                                                                             </div>
                                                                         </div>
@@ -1931,174 +2041,19 @@ export default function DocumentReviewPage() {
                         </div>
                     </div>
 
-                    {/* Right Column: Review Side Panel Dashboard */}
+                    {/* Right Column: Clean Minimal Clause Editor & Overview */}
                     {!isFullscreen && (
-                        <div className="lg:col-span-4 space-y-6 sticky top-6">
-                            {/* 1. Save Directly to Workspace Card */}
-                            <Card className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-background p-5 shadow-sm space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                            <Save className="h-4 w-4" />
-                                        </div>
-                                        <div>
-                                            <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">My Documents Section</h4>
-                                            <p className="text-sm font-bold text-foreground">Save Analysis to Workspace</p>
-                                        </div>
-                                    </div>
-                                    {isSavedToWorkspace && (
-                                        <Badge className="bg-emerald-600 text-white text-[10px] font-bold gap-1 px-2 py-0.5">
-                                            <Check className="h-3 w-3" />
-                                            Saved
-                                        </Badge>
-                                    )}
-                                </div>
-                                <p className="text-xs text-muted-foreground leading-relaxed">
-                                    Instantly sync this reviewed document, risk flags, and AI suggestions directly to your <strong className="text-foreground">My Documents</strong> workspace.
-                                </p>
-                                <div className="flex items-center gap-2 pt-1">
-                                    <Button
-                                        onClick={handleSaveToWorkspace}
-                                        disabled={isSavingToWorkspace}
-                                        className="flex-1 h-10 rounded-xl font-bold text-xs gap-2 shadow-sm"
-                                    >
-                                        {isSavingToWorkspace ? (
-                                            <>
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                Saving...
-                                            </>
-                                        ) : isSavedToWorkspace ? (
-                                            <>
-                                                <CheckCheck className="h-3.5 w-3.5" />
-                                                Saved in My Documents
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Save className="h-3.5 w-3.5" />
-                                                Save to My Documents
-                                            </>
-                                        )}
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        size="icon"
-                                        className="h-10 w-10 rounded-xl border-border hover:bg-secondary shrink-0"
-                                        onClick={() => {
-                                            setIsWorkspaceModalOpen(true);
-                                            fetchWorkspaceDocuments();
-                                        }}
-                                        title="Browse or upload from workspace"
-                                    >
-                                        <FolderOpen className="h-4 w-4 text-muted-foreground" />
-                                    </Button>
-                                </div>
-                            </Card>
-
-                            {/* 2. AI Misses & Gap Analysis Dashboard Card */}
-                            <Card className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-                                <CardHeader className="p-5 pb-3 border-b border-border bg-secondary/30">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                                                <AlertCircle className="h-4 w-4" />
-                                            </div>
-                                            <div>
-                                                <CardTitle className="text-sm font-bold text-foreground">AI Misses & Gap Analysis</CardTitle>
-                                                <p className="text-[11px] text-muted-foreground">Omitted standard protections</p>
-                                            </div>
-                                        </div>
-                                        <Badge variant="outline" className="text-[10px] font-bold border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40">
-                                            {data.missingClauses?.length || data.missingClausesCount || 0} Omissions
-                                        </Badge>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="p-5 space-y-4">
-                                    {/* Percentage Missing Gauge */}
-                                    <div className="p-4 rounded-xl bg-secondary/40 border border-border/80 space-y-2">
-                                        <div className="flex items-center justify-between text-xs">
-                                            <span className="font-bold text-foreground">Missing Protections / Data</span>
-                                            <span className="font-black text-amber-600 text-sm">{missingPct}%</span>
-                                        </div>
-                                        <Progress 
-                                            value={missingPct} 
-                                            className="h-2 bg-secondary"
-                                        />
-                                        <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                            {missingPct > 20 
-                                                ? "Substantial protection gap. Critical standard covenants are absent from this contract."
-                                                : "Moderate protection gap. Standard protective covenants recommended below."}
-                                        </p>
-                                    </div>
-
-                                    {/* AI Misses Report List */}
-                                    <div className="space-y-2.5">
-                                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                            AI Misses Report (Recommended Additions)
-                                        </p>
-                                        {data.missingClauses && data.missingClauses.length > 0 ? (
-                                            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
-                                                {data.missingClauses.map((mc: any, mIdx: number) => (
-                                                    <div key={mIdx} className="p-3 rounded-xl border border-amber-200/80 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 text-xs">
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="font-bold text-amber-950 dark:text-amber-100 flex items-center gap-1.5">
-                                                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                                                {mc.clauseName}
-                                                            </span>
-                                                            <Badge className="text-[9px] px-1.5 py-0 h-4 bg-amber-600 text-white font-bold">
-                                                                {mc.risk || 'Medium'} Risk
-                                                            </Badge>
-                                                        </div>
-                                                        <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                                            {mc.description}
-                                                        </p>
-                                                        {mc.suggestedAddition && (
-                                                            <div className="pt-1.5 flex items-center justify-between gap-2 border-t border-amber-200/50">
-                                                                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 truncate">
-                                                                    Suggested insertion ready
-                                                                </span>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    className="h-6 px-2 text-[10px] font-bold text-primary hover:bg-primary/10 gap-1 shrink-0"
-                                                                    onClick={() => handleCopySuggestion(mc.suggestedAddition, 1000 + mIdx)}
-                                                                >
-                                                                    {copiedClauseIdx === (1000 + mIdx) ? (
-                                                                        <>
-                                                                            <CheckCheck className="h-3 w-3 text-emerald-600" />
-                                                                            Copied
-                                                                        </>
-                                                                    ) : (
-                                                                        <>
-                                                                            <Copy className="h-3 w-3" />
-                                                                            Copy Addition
-                                                                        </>
-                                                                    )}
-                                                                </Button>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 text-xs text-emerald-900 flex items-center gap-2">
-                                                <CheckCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                                                <span>All critical standard covenants appear to be present in this agreement.</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-
-                            {/* 3. Active Clause Inspector Card */}
-                            {selectedClauseIndex !== null && data.highlightedClauses && data.highlightedClauses[selectedClauseIndex] && (
-                                <Card className="rounded-2xl border border-primary/30 bg-card shadow-sm p-5 space-y-3 animate-in fade-in duration-300">
+                        <div className="lg:col-span-4 space-y-5 sticky top-6">
+                            {/* 1. Interactive Clause Editor & AI Suggestion Card */}
+                            {selectedClauseIndex !== null && data.highlightedClauses && data.highlightedClauses[selectedClauseIndex] ? (
+                                <Card className="rounded-2xl border border-zinc-900/20 bg-card shadow-sm p-5 space-y-4 animate-in fade-in duration-200">
                                     {(() => {
                                         const activeClause = data.highlightedClauses[selectedClauseIndex];
                                         const clTheme = getHighlightTheme(activeClause.type);
                                         return (
                                             <>
-                                                <div className="flex items-center justify-between">
-                                                    <Badge className={`text-[10px] font-extrabold uppercase ${clTheme.badgeBg}`}>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <Badge className={`text-[10px] font-bold uppercase ${clTheme.badgeBg}`}>
                                                         {activeClause.type} • Clause #{selectedClauseIndex + 1}
                                                     </Badge>
                                                     <Button
@@ -2110,52 +2065,78 @@ export default function DocumentReviewPage() {
                                                         <X className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
+
                                                 <div>
-                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Original Document Text</p>
-                                                    <p className="text-xs font-serif italic text-foreground bg-secondary/50 p-2.5 rounded-lg border border-border mt-1 leading-relaxed">
-                                                        "{activeClause.text}"
-                                                    </p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Identified Risk</p>
-                                                    <p className="text-xs font-bold text-foreground mt-0.5">{activeClause.issue}</p>
+                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Identified Issue</p>
+                                                    <p className="text-xs font-semibold text-foreground mt-0.5">{activeClause.issue}</p>
                                                     {activeClause.explanation && (
                                                         <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{activeClause.explanation}</p>
                                                     )}
                                                 </div>
+
+                                                <div>
+                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Original Text</p>
+                                                    <p className="text-xs font-serif italic text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mt-1 leading-relaxed">
+                                                        "{activeClause.text}"
+                                                    </p>
+                                                </div>
+
                                                 {activeClause.suggestion && (
-                                                    <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3 space-y-2">
+                                                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
                                                         <div className="flex items-center justify-between">
-                                                            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1">
+                                                            <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
                                                                 <CheckCheck className="h-3 w-3 text-emerald-600" />
-                                                                What it should be
+                                                                AI Suggestion
                                                             </span>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                className="h-6 px-2 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 rounded-md gap-1"
-                                                                onClick={() => handleCopySuggestion(activeClause.suggestion, selectedClauseIndex)}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEditingClauseText(activeClause.suggestion)}
+                                                                className="text-[10px] font-semibold text-emerald-800 hover:underline"
                                                             >
-                                                                {copiedClauseIdx === selectedClauseIndex ? (
-                                                                    <CheckCheck className="h-3 w-3 text-emerald-600" />
-                                                                ) : (
-                                                                    <Copy className="h-3 w-3" />
-                                                                )}
-                                                                Copy
-                                                            </Button>
+                                                                Use Suggestion
+                                                            </button>
                                                         </div>
-                                                        <p className="text-xs font-semibold text-emerald-950 font-serif leading-relaxed italic bg-white/90 p-2 rounded border border-emerald-100">
-                                                            "{activeClause.suggestion}"
+                                                        <p className="text-xs text-emerald-950 font-serif leading-relaxed">
+                                                            {activeClause.suggestion}
                                                         </p>
                                                     </div>
                                                 )}
+
+                                                <div className="space-y-2 pt-1 border-t border-border">
+                                                    <label className="text-[10px] font-bold uppercase tracking-wider text-foreground block">
+                                                        Edit &amp; Replace in Document
+                                                    </label>
+                                                    <Textarea
+                                                        value={editingClauseText}
+                                                        onChange={(e) => setEditingClauseText(e.target.value)}
+                                                        rows={4}
+                                                        placeholder="Edit the replacement text for this clause..."
+                                                        className="text-xs font-serif leading-relaxed resize-y"
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        onClick={() => handleApplyClauseEdit(selectedClauseIndex, editingClauseText)}
+                                                        className="w-full h-9 text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white gap-1.5"
+                                                    >
+                                                        <Check className="h-3.5 w-3.5" />
+                                                        Apply to Document
+                                                    </Button>
+                                                </div>
                                             </>
                                         );
                                     })()}
                                 </Card>
+                            ) : (
+                                <Card className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-center space-y-2">
+                                    <FileEdit className="h-5 w-5 text-zinc-700 mx-auto" />
+                                    <p className="text-xs font-semibold text-zinc-900">Click Any Highlighted Clause</p>
+                                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                                        Select any yellow or red highlighted text in the document to view AI suggestions, edit it, and apply changes straight into your document.
+                                    </p>
+                                </Card>
                             )}
 
-                            {/* 4. Audit Metrics & Executive Summary Card */}
+                            {/* 2. Clean Analysis Overview Card */}
                             <Card className="rounded-2xl border border-border bg-card shadow-sm p-5 space-y-4">
                                 <div className="flex items-center justify-between">
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Analysis Overview</h4>
@@ -2179,6 +2160,17 @@ export default function DocumentReviewPage() {
                                         {data.userReview || data.summary}
                                     </p>
                                 </div>
+                                {hasAppliedEdits && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleDownloadUpdatedDocument}
+                                        className="w-full h-9 text-xs font-semibold border-zinc-300 text-zinc-900 hover:bg-slate-50 gap-1.5"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        Download Updated Document
+                                    </Button>
+                                )}
                             </Card>
                         </div>
                     )}

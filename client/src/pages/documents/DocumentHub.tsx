@@ -114,8 +114,18 @@ export default function DocumentHub() {
             if (userId) {
                 const response = await api.get(`/documents/user/${userId}`);
                 if (response.data.success) {
-                    // Get only the 5 most recent documents
-                    setRecentDocuments(response.data.data.slice(0, 5));
+                    // Show ONLY generated documents (exclude uploaded & reviewed/analyzed documents)
+                    const generatedOnly = (response.data.data || []).filter((doc: any) => {
+                        const type = (doc.documentType || '').toLowerCase();
+                        return (
+                            type &&
+                            type !== 'uploaded-document' &&
+                            type !== 'reviewed-contract' &&
+                            !type.startsWith('uploaded') &&
+                            !doc.formData?.isUploaded
+                        );
+                    });
+                    setRecentDocuments(generatedOnly.slice(0, 5));
                 }
             }
         } catch (error) {
@@ -275,42 +285,53 @@ export default function DocumentHub() {
                     </div>
                 </div>
 
-                {/* Recent Documents History Section */}
+                {/* Recent Generations Activity Strip (visually distinct from Document Templates) */}
                 {!loadingRecent && recentDocuments.length > 0 && selectedCategory === 'all' && !searchQuery && (
-                    <div className="mb-10">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-                                <FileText className="h-5 w-5 text-primary" />
-                                Recent Generations
-                            </h2>
-                            <Button variant="ghost" className="text-sm font-medium text-primary hover:bg-primary/5" onClick={() => navigate('/documents/workspace')}>
-                                View All History <ArrowRight className="ml-1 h-4 w-4" />
+                    <div className="mb-10 rounded-2xl border border-slate-200 bg-slate-50/90 p-5 space-y-4">
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <div className="flex items-center gap-2.5">
+                                <span className="px-2.5 py-0.5 rounded-full bg-zinc-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                                    Recent Activity
+                                </span>
+                                <h2 className="text-base font-bold tracking-tight text-slate-900">
+                                    Recently Generated Documents
+                                </h2>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-xs font-semibold text-zinc-900 hover:bg-slate-200/70 h-8"
+                                onClick={() => navigate('/documents/workspace')}
+                            >
+                                View All in My Documents <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                             </Button>
                         </div>
-                        <ScrollArea className="w-full whitespace-nowrap pb-4">
-                            <div className="flex w-max space-x-4">
+                        <ScrollArea className="w-full whitespace-nowrap pb-2">
+                            <div className="flex w-max space-x-3">
                                 {recentDocuments.map(doc => (
-                                    <Card key={doc._id} className="w-[300px] hover:shadow-md transition-shadow cursor-pointer bg-white border-slate-200" onClick={() => navigate('/documents/workspace')}>
-                                        <CardContent className="p-5">
-                                            <div className="flex items-start justify-between">
-                                                <div className="p-2 bg-primary/10 rounded-lg">
-                                                    <FileText className="h-5 w-5 text-primary" />
-                                                </div>
-                                                <Badge variant="secondary" className="font-normal text-xs uppercase tracking-wider">
-                                                    {doc.documentType.split('-').join(' ')}
-                                                </Badge>
-                                            </div>
-                                            <h3 className="mt-4 font-semibold text-slate-900 truncate" title={doc.title}>{doc.title}</h3>
-                                            <div className="flex items-center justify-between mt-4">
-                                                <p className="text-xs text-slate-500 font-medium">
-                                                    {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}
-                                                </p>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${doc.status === 'final' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                                                    {doc.status}
-                                                </span>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
+                                    <div
+                                        key={doc._id}
+                                        onClick={() => navigate('/documents/workspace')}
+                                        className="w-[270px] rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-zinc-900 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2.5"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+                                                {doc.documentType.split('-').join(' ')}
+                                            </span>
+                                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase shrink-0 ${
+                                                doc.status === 'final' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-700'
+                                            }`}>
+                                                {doc.status}
+                                            </span>
+                                        </div>
+                                        <h3 className="font-semibold text-sm text-zinc-900 truncate" title={doc.title}>
+                                            {doc.title}
+                                        </h3>
+                                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                                            <span>{formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}</span>
+                                            <span className="font-semibold text-zinc-900">Open →</span>
+                                        </div>
+                                    </div>
                                 ))}
                             </div>
                             <ScrollBar orientation="horizontal" />
