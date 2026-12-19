@@ -305,7 +305,13 @@ export default function DocumentBaseGenerator({
                                 .vidhik-sig-overlay {
                                     position: absolute !important;
                                     z-index: 20 !important;
-                                    max-width: 280px !important;
+                                }
+                                .vidhik-sig-overlay img {
+                                    width: 100% !important;
+                                    max-width: none !important;
+                                    max-height: none !important;
+                                    height: auto !important;
+                                    display: block !important;
                                 }
                                 .vidhik-signature-block img, .sig-img {
                                     max-height: 65px !important;

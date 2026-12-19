@@ -420,6 +420,21 @@ export function extractSignatureOverlays(html: string): {
         const yPercent = parseFloat(topStr) || 80;
         const status = (htmlEl.getAttribute('data-status') === 'signed' ? 'signed' : 'pending') as 'pending' | 'signed';
 
+        let cleanSigHtml: string | undefined = undefined;
+        if (status === 'signed') {
+            const imgEl = htmlEl.querySelector('img.sig-img, img') as HTMLImageElement | null;
+            const typedEl = htmlEl.querySelector('.sig-typed') as HTMLElement | null;
+            if (imgEl) {
+                const src = imgEl.getAttribute('src') || '';
+                cleanSigHtml = `<img src="${escapeAttr(src)}" class="sig-img" alt="Signature" style="width: 100%; height: auto; display: block; object-fit: contain;" />`;
+            } else if (typedEl) {
+                typedEl.style.width = '100%';
+                cleanSigHtml = typedEl.outerHTML;
+            } else {
+                cleanSigHtml = htmlEl.innerHTML;
+            }
+        }
+
         existingOverlays.push({
             fieldId: htmlEl.getAttribute('data-field-id') || `field-${idx + 1}`,
             role: htmlEl.getAttribute('data-role') || 'party',
@@ -432,10 +447,13 @@ export function extractSignatureOverlays(html: string): {
             widthPx: parseInt(htmlEl.getAttribute('data-width') || '180', 10) || 180,
             pageNumber: parseInt(htmlEl.getAttribute('data-page') || '1', 10) || 1,
             status,
-            signatureHtml: status === 'signed' ? htmlEl.innerHTML : undefined,
+            signatureHtml: cleanSigHtml,
         });
         htmlEl.remove();
     });
+
+    // Strip any legacy standalone .vidhik-signature-block boxes from older versions
+    doc.body.querySelectorAll('.vidhik-signature-block, #digital-signature-block').forEach((el) => el.remove());
 
     // Remove footer seal so it is never duplicated
     doc.body.querySelectorAll('.vidhik-doc-footer-seal').forEach((el) => el.remove());

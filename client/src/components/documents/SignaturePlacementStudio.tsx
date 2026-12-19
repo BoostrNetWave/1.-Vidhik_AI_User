@@ -452,13 +452,17 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
         toast.success("Signature placed! Drag it anywhere on the document and adjust size as needed.");
     };
 
-    // Update size of selected field (or owner field) live
+    // Update size of selected field (or all owner fields) live
     const handleSizeChange = (newWidth: number) => {
-        setSigWidthPx(newWidth);
-        const targetId = selectedFieldId || fields.find(f => f.isOwner)?.fieldId;
-        if (!targetId) return;
+        const clamped = Math.min(340, Math.max(80, newWidth));
+        setSigWidthPx(clamped);
         setFields(prev =>
-            prev.map(f => (f.fieldId === targetId ? { ...f, widthPx: newWidth } : f))
+            prev.map(f => {
+                if (selectedFieldId) {
+                    return f.fieldId === selectedFieldId ? { ...f, widthPx: clamped } : f;
+                }
+                return f.isOwner ? { ...f, widthPx: clamped } : f;
+            })
         );
     };
 
@@ -868,7 +872,23 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
                                     <Maximize2 className="h-3.5 w-3.5" />
                                     2. Signature Size
                                 </span>
-                                <span className="text-xs font-mono text-slate-600">{sigWidthPx}px</span>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSizeChange(sigWidthPx - 15)}
+                                        className="h-6 w-6 rounded border border-slate-300 bg-white text-xs font-bold hover:bg-slate-50"
+                                    >
+                                        -
+                                    </button>
+                                    <span className="text-xs font-mono text-zinc-900 w-11 text-center">{sigWidthPx}px</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSizeChange(sigWidthPx + 15)}
+                                        className="h-6 w-6 rounded border border-slate-300 bg-white text-xs font-bold hover:bg-slate-50"
+                                    >
+                                        +
+                                    </button>
+                                </div>
                             </div>
                             <input
                                 type="range"
@@ -1038,7 +1058,6 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
 
                             {/* Placed Signatures (NO box when signed — pure signature over document!) */}
                             {fields.map((field) => {
-                                const isSelected = selectedFieldId === field.fieldId;
                                 const widthPx = field.widthPx || 180;
 
                                 return (
@@ -1055,9 +1074,7 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
                                             top: `${field.yPercent}%`,
                                             width: `${widthPx}px`,
                                         }}
-                                        className={`group absolute z-30 cursor-grab active:cursor-grabbing transition-shadow ${
-                                            isSelected ? 'ring-1 ring-dashed ring-zinc-900/60 rounded' : 'hover:ring-1 hover:ring-dashed hover:ring-zinc-400 rounded'
-                                        }`}
+                                        className="group absolute z-30 cursor-grab active:cursor-grabbing"
                                     >
                                         {/* Remove button only on hover/selected in studio */}
                                         <button
