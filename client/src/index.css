@@ -303,21 +303,6 @@ th .vidhik-signature-block,
     width: 100% !important;
 }
 
-.vidhik-sig-overlay {
-    position: absolute !important;
-    z-index: 20 !important;
-}
-
-.vidhik-sig-overlay img,
-.legal-preview-paper .vidhik-sig-overlay img {
-    width: 100% !important;
-    max-width: none !important;
-    max-height: none !important;
-    height: auto !important;
-    display: block !important;
-    object-fit: contain !important;
-}
-
 .vidhik-sig-overlay .vidhik-signature-block {
     margin-top: 0 !important;
     margin-bottom: 0 !important;
@@ -346,6 +331,25 @@ th .vidhik-signature-block,
     object-fit: contain !important;
     margin-bottom: 6px !important;
     display: block !important;
+}
+
+/* Custom positioned & resizable signature overlay (overrides .legal-preview-paper img) */
+.vidhik-sig-overlay {
+    position: absolute !important;
+    z-index: 20 !important;
+}
+
+.vidhik-sig-overlay img,
+.vidhik-sig-overlay .sig-img,
+.legal-preview-paper .vidhik-sig-overlay img,
+.legal-preview-paper .vidhik-sig-overlay .sig-img,
+.ql-editor .vidhik-sig-overlay img {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    display: block !important;
+    object-fit: contain !important;
 }
 
 .vidhik-signature-block.align-center .sig-img,

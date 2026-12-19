@@ -454,7 +454,7 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
 
     // Update size of selected field (or all owner fields) live
     const handleSizeChange = (newWidth: number) => {
-        const clamped = Math.min(340, Math.max(80, newWidth));
+        const clamped = Math.min(360, Math.max(40, newWidth));
         setSigWidthPx(clamped);
         setFields(prev =>
             prev.map(f => {
@@ -892,8 +892,8 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
                             </div>
                             <input
                                 type="range"
-                                min={80}
-                                max={320}
+                                min={40}
+                                max={360}
                                 step={5}
                                 value={sigWidthPx}
                                 onChange={(e) => handleSizeChange(Number(e.target.value))}
@@ -1074,7 +1074,7 @@ export const SignaturePlacementStudio: React.FC<SignaturePlacementStudioProps> =
                                             top: `${field.yPercent}%`,
                                             width: `${widthPx}px`,
                                         }}
-                                        className="group absolute z-30 cursor-grab active:cursor-grabbing"
+                                        className="vidhik-sig-overlay group absolute z-30 cursor-grab active:cursor-grabbing"
                                     >
                                         {/* Remove button only on hover/selected in studio */}
                                         <button
