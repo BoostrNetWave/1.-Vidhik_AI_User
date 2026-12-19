@@ -1,10 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import {
   FileText,
   Lock,
@@ -18,8 +27,6 @@ import {
   ExternalLink,
   RotateCcw,
   CheckCircle2,
-  ArrowUp,
-  ArrowDown,
   Globe,
   Clock,
   Layers,
@@ -42,6 +49,8 @@ export interface CmsPageConfig {
   subtitle: string;
   lastUpdated: string;
   isPublished: boolean;
+  showInFooter?: boolean;
+  isDeleted?: boolean;
   contentHtml?: string;
   sections: CmsSectionItem[];
 }
@@ -284,6 +293,34 @@ const PAGE_ICONS: Record<string, React.FC<{ className?: string }>> = {
   'status': Activity,
 };
 
+const CORE_SLUGS = new Set(Object.keys(INITIAL_DEFAULT_PAGES));
+
+const QUILL_MODULES = {
+  toolbar: [
+    [{ header: [1, 2, 3, false] }],
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    ['blockquote', 'link'],
+    ['clean'],
+  ],
+};
+
+function sectionsToHtml(sections?: CmsSectionItem[]): string {
+  if (!sections || sections.length === 0) return '';
+  return sections
+    .map((s) => {
+      const lines = (s.content || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const bodyHtml = lines
+        .map((l) => `<p>${l.replace(/^•\s*/, '&bull; ')}</p>`)
+        .join('');
+      return `<h2>${s.title}</h2>${bodyHtml}`;
+    })
+    .join('');
+}
+
 interface AdminPagesManagerProps {
   configs: any[];
   onUpdate: (key: string, value: any) => Promise<void>;
@@ -291,147 +328,219 @@ interface AdminPagesManagerProps {
 
 export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, onUpdate }) => {
   const [selectedSlug, setSelectedSlug] = useState<string>('privacy-policy');
-  const [pageData, setPageData] = useState<CmsPageConfig>(INITIAL_DEFAULT_PAGES['privacy-policy']);
+  const [pageData, setPageData] = useState<CmsPageConfig>(() => ({
+    ...INITIAL_DEFAULT_PAGES['privacy-policy'],
+    showInFooter: true,
+    contentHtml: sectionsToHtml(INITIAL_DEFAULT_PAGES['privacy-policy'].sections),
+  }));
   const [isSaving, setIsSaving] = useState(false);
   const [activeViewMode, setActiveViewMode] = useState<'editor' | 'preview'>('editor');
   const [searchFilter, setSearchFilter] = useState('');
 
-  // Extract config key helper
+  // New Page Modal State
+  const [isNewPageOpen, setIsNewPageOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newSlug, setNewSlug] = useState('');
+  const [newCategory, setNewCategory] = useState<'Legal' | 'Support' | 'Company'>('Legal');
+  const [newSubtitle, setNewSubtitle] = useState('');
+  const [newShowInFooter, setNewShowInFooter] = useState(true);
+
   const getConfigKeyForSlug = (slug: string) => `PAGE_CONTENT_${slug.toUpperCase().replace(/-/g, '_')}`;
 
-  // Load config from configs array whenever selectedSlug or configs change
-  useEffect(() => {
-    const key = getConfigKeyForSlug(selectedSlug);
-    const existing = configs.find((c: any) => c.key === key);
-
-    if (existing && existing.value) {
-      try {
-        const parsed = typeof existing.value === 'string' ? JSON.parse(existing.value) : existing.value;
-        setPageData({
-          ...INITIAL_DEFAULT_PAGES[selectedSlug],
-          ...parsed,
-          slug: selectedSlug
-        });
-      } catch (e) {
-        setPageData({
-          ...INITIAL_DEFAULT_PAGES[selectedSlug],
-          slug: selectedSlug
-        });
+  // Build merged directory of default pages + custom pages created via Admin Panel
+  const allPagesMap = useMemo(() => {
+    const map: Record<string, CmsPageConfig> = { ...INITIAL_DEFAULT_PAGES };
+    configs.forEach((c: any) => {
+      if (c?.key?.startsWith('PAGE_CONTENT_') && c.value) {
+        try {
+          const parsed = typeof c.value === 'string' ? JSON.parse(c.value) : c.value;
+          const slug = parsed.slug || c.key.replace('PAGE_CONTENT_', '').toLowerCase().replace(/_/g, '-');
+          if (parsed.isDeleted) {
+            delete map[slug];
+          } else {
+            map[slug] = {
+              ...(map[slug] || {}),
+              ...parsed,
+              slug,
+            };
+          }
+        } catch {
+          // ignore malformed entry
+        }
       }
-    } else if (INITIAL_DEFAULT_PAGES[selectedSlug]) {
-      setPageData(INITIAL_DEFAULT_PAGES[selectedSlug]);
-    } else {
+    });
+    return map;
+  }, [configs]);
+
+  // Load selected page into editor
+  useEffect(() => {
+    const source = allPagesMap[selectedSlug];
+    if (source) {
+      const html =
+        source.contentHtml && source.contentHtml.trim()
+          ? source.contentHtml
+          : sectionsToHtml(source.sections);
       setPageData({
-        title: selectedSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        ...source,
         slug: selectedSlug,
-        category: 'Legal',
-        subtitle: '',
-        lastUpdated: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-        isPublished: true,
-        sections: [
-          { title: 'Overview', content: 'Enter the page content details here.' }
-        ]
+        showInFooter: source.showInFooter !== false,
+        contentHtml: html,
       });
     }
-  }, [selectedSlug, configs]);
-
-  // Section manipulation helpers
-  const handleUpdateSection = (index: number, field: keyof CmsSectionItem, val: string) => {
-    const nextSections = [...pageData.sections];
-    nextSections[index] = { ...nextSections[index], [field]: val };
-    setPageData({ ...pageData, sections: nextSections });
-  };
-
-  const handleAddSection = () => {
-    const newSec: CmsSectionItem = {
-      id: `sec-${Date.now()}`,
-      title: `New Section ${pageData.sections.length + 1}`,
-      content: ''
-    };
-    setPageData({ ...pageData, sections: [...pageData.sections, newSec] });
-  };
-
-  const handleRemoveSection = (index: number) => {
-    if (pageData.sections.length <= 1) {
-      toast.error("A page must have at least one section.");
-      return;
-    }
-    const nextSections = pageData.sections.filter((_, idx) => idx !== index);
-    setPageData({ ...pageData, sections: nextSections });
-  };
-
-  const handleMoveSection = (index: number, direction: 'up' | 'down') => {
-    const targetIdx = direction === 'up' ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= pageData.sections.length) return;
-    const nextSections = [...pageData.sections];
-    const temp = nextSections[index];
-    nextSections[index] = nextSections[targetIdx];
-    nextSections[targetIdx] = temp;
-    setPageData({ ...pageData, sections: nextSections });
-  };
+  }, [selectedSlug, allPagesMap]);
 
   // Save changes to SystemConfig
   const handleSavePage = async () => {
+    if (!pageData.title.trim()) {
+      toast.error('Please enter a page title');
+      return;
+    }
     try {
       setIsSaving(true);
       const configKey = getConfigKeyForSlug(pageData.slug);
-      await onUpdate(configKey, pageData);
-      toast.success(`Published "${pageData.title}" successfully!`, {
-        description: `Changes are now live at /${pageData.slug} on the website.`
+      const payload: CmsPageConfig = {
+        ...pageData,
+        title: pageData.title.trim(),
+        lastUpdated: pageData.lastUpdated || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        showInFooter: pageData.showInFooter !== false,
+        contentHtml: pageData.contentHtml || '',
+        sections: [], // Rich HTML is now the primary source of truth
+      };
+      await onUpdate(configKey, payload);
+      toast.success(`Published "${payload.title}" successfully!`, {
+        description: `Live immediately at ${CORE_SLUGS.has(payload.slug) ? `/${payload.slug}` : `/pages/${payload.slug}`}`,
       });
     } catch (err: any) {
-      console.error("Save page failed:", err);
+      console.error('Save page failed:', err);
       toast.error(`Failed to save ${pageData.title}`);
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Reset to default pre-seeded content
-  const handleResetDefault = () => {
-    if (INITIAL_DEFAULT_PAGES[selectedSlug]) {
-      setPageData(INITIAL_DEFAULT_PAGES[selectedSlug]);
-      toast.info(`Reset to default template for "${INITIAL_DEFAULT_PAGES[selectedSlug].title}". Click Save to publish.`);
+  // Create new custom footer/legal page
+  const handleCreateNewPage = async () => {
+    const cleanTitle = newTitle.trim();
+    const cleanSlug = (newSlug.trim() || cleanTitle)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if (!cleanTitle || !cleanSlug) {
+      toast.error('Please enter a valid page title and URL slug');
+      return;
+    }
+    if (allPagesMap[cleanSlug]) {
+      toast.error(`A page with slug "/${cleanSlug}" already exists`);
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      const newPage: CmsPageConfig = {
+        title: cleanTitle,
+        slug: cleanSlug,
+        category: newCategory,
+        subtitle: newSubtitle.trim() || `Official ${cleanTitle} for Vidhik AI users and partners.`,
+        lastUpdated: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        isPublished: true,
+        showInFooter: newShowInFooter,
+        contentHtml: `<h2>1. Overview</h2><p>Write your ${cleanTitle} content here...</p>`,
+        sections: [],
+      };
+      await onUpdate(getConfigKeyForSlug(cleanSlug), newPage);
+      setIsNewPageOpen(false);
+      setNewTitle('');
+      setNewSlug('');
+      setNewSubtitle('');
+      setSelectedSlug(cleanSlug);
+      setActiveViewMode('editor');
+      toast.success(`Created "${cleanTitle}"! Edit its content and click Save & Publish.`);
+    } catch {
+      toast.error('Failed to create new page');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const pageSlugs = Object.keys(INITIAL_DEFAULT_PAGES);
-  const filteredSlugs = pageSlugs.filter(slug => 
-    slug.toLowerCase().includes(searchFilter.toLowerCase()) || 
-    INITIAL_DEFAULT_PAGES[slug].title.toLowerCase().includes(searchFilter.toLowerCase())
+  // Delete custom page
+  const handleDeleteCustomPage = async (slug: string) => {
+    if (CORE_SLUGS.has(slug)) {
+      toast.error('Core system pages cannot be deleted. You can unpublish or reset them.');
+      return;
+    }
+    if (!window.confirm(`Delete "/pages/${slug}" from the website and footer?`)) return;
+    try {
+      setIsSaving(true);
+      await onUpdate(getConfigKeyForSlug(slug), { slug, isDeleted: true, isPublished: false });
+      setSelectedSlug('privacy-policy');
+      toast.success('Custom page removed');
+    } catch {
+      toast.error('Failed to delete page');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleResetDefault = () => {
+    if (INITIAL_DEFAULT_PAGES[selectedSlug]) {
+      const def = INITIAL_DEFAULT_PAGES[selectedSlug];
+      setPageData({
+        ...def,
+        showInFooter: true,
+        contentHtml: sectionsToHtml(def.sections),
+      });
+      toast.info(`Reset "${def.title}" to default template. Click Save & Publish to apply.`);
+    }
+  };
+
+  const pageSlugs = Object.keys(allPagesMap);
+  const filteredSlugs = pageSlugs.filter((slug) =>
+    slug.toLowerCase().includes(searchFilter.toLowerCase()) ||
+    allPagesMap[slug].title.toLowerCase().includes(searchFilter.toLowerCase())
   );
+
+  const liveUrlPath = CORE_SLUGS.has(pageData.slug) ? `/${pageData.slug}` : `/pages/${pageData.slug}`;
 
   return (
     <div className="space-y-6">
-      
       {/* Top Header Card */}
       <Card className="border-border bg-card shadow-sm">
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-900 bg-zinc-100 px-2.5 py-0.5 rounded-full">
                   Website CMS
                 </span>
                 <Badge variant="outline" className="text-xs font-semibold gap-1">
                   <Globe className="h-3 w-3 text-emerald-600" />
-                  Live Content Engine
+                  Live Footer &amp; Legal Pages
                 </Badge>
               </div>
               <CardTitle className="text-2xl font-bold tracking-tight">
-                Footer & Legal Pages Manager
+                Footer &amp; Legal Pages Manager
               </CardTitle>
               <CardDescription className="text-xs md:text-sm text-muted-foreground mt-1">
-                Create, customize, and publish content for all 6 website footer pages without requiring development releases.
+                Create new footer pages or edit Privacy Policy, Terms of Service, and Support pages with a simple rich-text editor.
               </CardDescription>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsNewPageOpen(true)}
+                className="gap-1.5 font-semibold text-xs border-zinc-300"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Page
+              </Button>
               <Button
                 variant={activeViewMode === 'editor' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setActiveViewMode('editor')}
-                className="gap-1.5 font-bold text-xs"
+                className="gap-1.5 font-semibold text-xs"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 Editor
@@ -440,7 +549,7 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                 variant={activeViewMode === 'preview' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setActiveViewMode('preview')}
-                className="gap-1.5 font-bold text-xs"
+                className="gap-1.5 font-semibold text-xs"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Live Preview
@@ -449,34 +558,36 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                 size="sm"
                 onClick={handleSavePage}
                 disabled={isSaving}
-                className="gap-1.5 font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                className="gap-1.5 font-semibold text-xs bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
               >
-                {isSaving ? (
-                  <>Saving...</>
-                ) : (
-                  <>
-                    <Save className="h-3.5 w-3.5" />
-                    Save & Publish
-                  </>
-                )}
+                <Save className="h-3.5 w-3.5" />
+                {isSaving ? 'Publishing...' : 'Save & Publish'}
               </Button>
             </div>
           </div>
         </CardHeader>
       </Card>
 
-      {/* Main 2-Column Interface: Left Page Switcher + Right Content Area */}
+      {/* Main 2-Column Interface */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
         {/* Left Column: Pages List */}
         <div className="lg:col-span-4 space-y-4">
           <Card className="border-border bg-card shadow-sm">
             <CardHeader className="p-4 pb-2 border-b border-border">
               <div className="flex items-center justify-between mb-2">
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-primary" />
+                  <Layers className="h-4 w-4 text-zinc-900" />
                   Website Pages ({pageSlugs.length})
                 </CardTitle>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setIsNewPageOpen(true)}
+                  className="h-7 px-2 text-xs font-semibold gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add
+                </Button>
               </div>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -490,11 +601,10 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
             </CardHeader>
             <CardContent className="p-2 space-y-1">
               {filteredSlugs.map((slug) => {
-                const item = INITIAL_DEFAULT_PAGES[slug];
+                const item = allPagesMap[slug];
                 const Icon = PAGE_ICONS[slug] || FileText;
                 const isSelected = selectedSlug === slug;
-                const key = getConfigKeyForSlug(slug);
-                const isCustomized = configs.some((c: any) => c.key === key && c.value);
+                const isCore = CORE_SLUGS.has(slug);
 
                 return (
                   <button
@@ -503,32 +613,30 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                     onClick={() => setSelectedSlug(slug)}
                     className={`w-full text-left p-3 rounded-xl transition-all flex items-start gap-3 cursor-pointer ${
                       isSelected
-                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        ? 'bg-zinc-900 text-white shadow-sm'
                         : 'hover:bg-muted text-foreground'
                     }`}
                   >
                     <div className={`p-2 rounded-lg shrink-0 ${
-                      isSelected ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
+                      isSelected ? 'bg-white/15 text-white' : 'bg-muted text-muted-foreground'
                     }`}>
                       <Icon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs font-bold truncate">
-                          {item.title}
-                        </p>
-                        {isCustomized && (
+                        <p className="text-xs font-bold truncate">{item.title}</p>
+                        {!isCore && (
                           <Badge className={`text-[9px] px-1.5 py-0 h-4 ${
-                            isSelected ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
+                            isSelected ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-700'
                           }`}>
                             Custom
                           </Badge>
                         )}
                       </div>
                       <p className={`text-[11px] truncate mt-0.5 ${
-                        isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                        isSelected ? 'text-white/75' : 'text-muted-foreground'
                       }`}>
-                        /{slug}
+                        {item.category} • {isCore ? `/${slug}` : `/pages/${slug}`}
                       </p>
                     </div>
                   </button>
@@ -537,91 +645,93 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
             </CardContent>
           </Card>
 
-          {/* Quick Info Box */}
           <Card className="border-border bg-muted/40 p-4 rounded-xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-              <span>Instant Zero-Downtime Updates</span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-zinc-900" />
+              <span>Instant Live Sync</span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              When you click <strong>Save & Publish</strong>, changes are stored in MongoDB under SystemConfig and instantly stream to users visiting the website footer.
+              Published pages and updates appear immediately in the landing page footer and legal reader without redeploying.
             </p>
           </Card>
         </div>
 
-        {/* Right Column: Page Editor or Live Preview */}
+        {/* Right Column: Rich Text Editor or Live Preview */}
         <div className="lg:col-span-8 space-y-6">
-          
           {activeViewMode === 'preview' ? (
-            /* Live Preview Screen */
             <Card className="border-border bg-card shadow-sm">
               <CardHeader className="border-b border-border p-5 flex flex-row items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-primary tracking-wider">Live Preview Mode</span>
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">Live Preview</span>
                   <CardTitle className="text-xl font-bold">{pageData.title}</CardTitle>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-200 text-xs">
-                    Published
+                  <Badge variant="outline" className="text-xs">
+                    {pageData.isPublished ? 'Published' : 'Draft'}
                   </Badge>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-1.5 text-xs font-bold"
-                    onClick={() => window.open(`http://localhost:5173/${pageData.slug}`, '_blank')}
+                    className="h-8 gap-1.5 text-xs font-semibold"
+                    onClick={() => window.open(`https://vidhikai.com${liveUrlPath}`, '_blank')}
                   >
                     Open Live <ExternalLink className="h-3 w-3" />
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="p-6 space-y-6">
-                <div className="p-6 rounded-2xl bg-gradient-to-br from-violet-50/50 to-blue-50/50 border border-violet-100 space-y-2">
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                   <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
                     {pageData.category}
                   </Badge>
-                  <h1 className="text-2xl font-bold text-foreground">{pageData.title}</h1>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{pageData.subtitle}</p>
-                  <p className="text-xs text-muted-foreground font-mono flex items-center gap-1.5 pt-2">
+                  <h1 className="text-2xl font-bold text-zinc-900">{pageData.title}</h1>
+                  {pageData.subtitle && (
+                    <p className="text-sm text-slate-600 leading-relaxed">{pageData.subtitle}</p>
+                  )}
+                  <p className="text-xs text-slate-500 font-mono flex items-center gap-1.5 pt-1">
                     <Clock className="h-3 w-3" /> Last Updated: {pageData.lastUpdated}
                   </p>
                 </div>
 
-                <div className="space-y-4">
-                  {pageData.sections.map((sec, idx) => (
-                    <div key={idx} className="p-5 rounded-xl border border-border bg-background space-y-2">
-                      <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                        {sec.title}
-                      </h3>
-                      <p className="text-xs md:text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
-                        {sec.content}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <div
+                  className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-zinc-900 prose-p:text-slate-600 prose-a:text-zinc-900"
+                  dangerouslySetInnerHTML={{ __html: pageData.contentHtml || '<p>No content yet.</p>' }}
+                />
               </CardContent>
             </Card>
           ) : (
-            /* Main Form Editor */
             <div className="space-y-6">
-              
-              {/* Page Metadata Settings Card */}
+              {/* Page Details */}
               <Card className="border-border bg-card shadow-sm">
-                <CardHeader className="p-5 pb-3 border-b border-border flex flex-row items-center justify-between">
+                <CardHeader className="p-5 pb-3 border-b border-border flex flex-row items-center justify-between gap-2">
                   <div>
-                    <CardTitle className="text-base font-bold">General Page Settings</CardTitle>
-                    <CardDescription className="text-xs">Page metadata, URL slug, and publication status.</CardDescription>
+                    <CardTitle className="text-base font-bold">Page Details</CardTitle>
+                    <CardDescription className="text-xs">Title, footer category, and visibility settings.</CardDescription>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleResetDefault}
-                    className="h-8 text-xs font-bold text-muted-foreground hover:text-foreground gap-1"
-                    title="Restore default pre-seeded template text"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset to Default
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    {INITIAL_DEFAULT_PAGES[selectedSlug] && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleResetDefault}
+                        className="h-8 text-xs font-semibold text-muted-foreground hover:text-foreground gap-1"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset Default
+                      </Button>
+                    )}
+                    {!CORE_SLUGS.has(pageData.slug) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteCustomPage(pageData.slug)}
+                        className="h-8 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete Page
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -635,9 +745,9 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-foreground">URL Path Slug</label>
+                      <label className="text-xs font-bold text-foreground">Website URL</label>
                       <Input
-                        value={pageData.slug}
+                        value={liveUrlPath}
                         disabled
                         className="h-10 text-xs font-mono bg-muted text-muted-foreground cursor-not-allowed"
                       />
@@ -649,18 +759,18 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                     <Input
                       value={pageData.subtitle}
                       onChange={(e) => setPageData({ ...pageData, subtitle: e.target.value })}
-                      placeholder="Brief overview displayed at top of the page..."
+                      placeholder="Brief overview displayed at the top of the page..."
                       className="h-10 text-xs font-medium"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-foreground">Category Group</label>
+                      <label className="text-xs font-bold text-foreground">Footer Section</label>
                       <select
                         value={pageData.category}
                         onChange={(e) => setPageData({ ...pageData, category: e.target.value as any })}
-                        className="w-full h-10 px-3 rounded-lg border border-input bg-background text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        className="w-full h-10 px-3 rounded-lg border border-input bg-background text-xs font-medium focus:outline-none"
                       >
                         <option value="Legal">Legal</option>
                         <option value="Support">Support</option>
@@ -669,138 +779,152 @@ export const AdminPagesManager: React.FC<AdminPagesManagerProps> = ({ configs, o
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-foreground">Last Updated String</label>
+                      <label className="text-xs font-bold text-foreground">Last Updated</label>
                       <Input
                         value={pageData.lastUpdated}
                         onChange={(e) => setPageData({ ...pageData, lastUpdated: e.target.value })}
-                        placeholder="e.g. October 2026"
+                        placeholder="e.g. December 2026"
                         className="h-10 text-xs font-medium"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border mt-2">
-                    <div>
-                      <p className="text-xs font-bold text-foreground">Live Published Status</p>
-                      <p className="text-[11px] text-muted-foreground">Controls visibility on the public website footer.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
+                      <div>
+                        <p className="text-xs font-bold text-foreground">Published</p>
+                        <p className="text-[11px] text-muted-foreground">Make page accessible live</p>
+                      </div>
+                      <Switch
+                        checked={pageData.isPublished}
+                        onCheckedChange={(checked) => setPageData({ ...pageData, isPublished: checked })}
+                      />
                     </div>
-                    <Switch
-                      checked={pageData.isPublished}
-                      onCheckedChange={(checked) => setPageData({ ...pageData, isPublished: checked })}
-                    />
+
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
+                      <div>
+                        <p className="text-xs font-bold text-foreground">Show in Footer</p>
+                        <p className="text-[11px] text-muted-foreground">Display link in website footer</p>
+                      </div>
+                      <Switch
+                        checked={pageData.showInFooter !== false}
+                        onCheckedChange={(checked) => setPageData({ ...pageData, showInFooter: checked })}
+                      />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Sections Editor Card */}
+              {/* Blog-Style Rich Text Editor */}
               <Card className="border-border bg-card shadow-sm">
-                <CardHeader className="p-5 pb-3 border-b border-border flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-base font-bold">Document Sections & Content</CardTitle>
-                    <CardDescription className="text-xs">Manage individual structured clauses, guidelines, and articles.</CardDescription>
-                  </div>
-                  <Button
-                    onClick={handleAddSection}
-                    size="sm"
-                    className="h-8 gap-1.5 text-xs font-bold"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Section
-                  </Button>
+                <CardHeader className="p-5 pb-3 border-b border-border">
+                  <CardTitle className="text-base font-bold">Page Content</CardTitle>
+                  <CardDescription className="text-xs">
+                    Write and format headings, clauses, bullet lists, and links just like a blog post.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
-                  {pageData.sections.map((sec, idx) => (
-                    <div
-                      key={sec.id || idx}
-                      className="p-4 rounded-xl border border-border bg-background space-y-3 relative group"
-                    >
-                      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                          <span className="text-xs font-bold text-foreground">Section Header</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveSection(idx, 'up')}
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                            title="Move section up"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={idx === pageData.sections.length - 1}
-                            onClick={() => handleMoveSection(idx, 'down')}
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                            title="Move section down"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveSection(idx)}
-                            className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50"
-                            title="Delete this section"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Input
-                          value={sec.title}
-                          onChange={(e) => handleUpdateSection(idx, 'title', e.target.value)}
-                          placeholder="Section Title (e.g. 1. Information We Collect)"
-                          className="h-9 text-xs font-bold"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Textarea
-                          value={sec.content}
-                          onChange={(e) => handleUpdateSection(idx, 'content', e.target.value)}
-                          rows={6}
-                          placeholder="Enter clause body or detailed guidance..."
-                          className="text-xs leading-relaxed font-normal resize-y"
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  <div className="rounded-xl overflow-hidden border border-border bg-white">
+                    <ReactQuill
+                      theme="snow"
+                      value={pageData.contentHtml || ''}
+                      onChange={(html) => setPageData({ ...pageData, contentHtml: html })}
+                      modules={QUILL_MODULES}
+                      className="min-h-[380px] text-slate-900"
+                    />
+                  </div>
 
                   <div className="pt-2 flex justify-end">
                     <Button
                       onClick={handleSavePage}
                       disabled={isSaving}
-                      className="gap-2 font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm h-10 px-5"
+                      className="gap-2 font-semibold text-xs bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm h-10 px-6"
                     >
-                      {isSaving ? (
-                        <>Saving & Publishing...</>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          Publish Changes to /{pageData.slug}
-                        </>
-                      )}
+                      <CheckCircle2 className="h-4 w-4" />
+                      {isSaving ? 'Publishing...' : `Save & Publish ${liveUrlPath}`}
                     </Button>
                   </div>
                 </CardContent>
               </Card>
-
             </div>
           )}
-
         </div>
-
       </div>
 
+      {/* Create New Page Dialog */}
+      <Dialog open={isNewPageOpen} onOpenChange={setIsNewPageOpen}>
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle>Create New Footer / Legal Page</DialogTitle>
+            <DialogDescription className="text-xs">
+              Add a new page (e.g., Cookie Policy, Refund Policy, Compliance) and publish it directly to the website footer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">Page Title *</label>
+              <Input
+                value={newTitle}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewTitle(val);
+                  setNewSlug(val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''));
+                }}
+                placeholder="e.g. Cookie Policy"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">URL Slug *</label>
+              <Input
+                value={newSlug}
+                onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))}
+                placeholder="e.g. cookie-policy"
+                className="h-9 text-xs font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground">Live URL: /pages/{newSlug || 'your-slug'}</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">Footer Category</label>
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as any)}
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-xs font-medium"
+              >
+                <option value="Legal">Legal</option>
+                <option value="Support">Support</option>
+                <option value="Company">Company</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">Short Subtitle (Optional)</label>
+              <Input
+                value={newSubtitle}
+                onChange={(e) => setNewSubtitle(e.target.value)}
+                placeholder="Brief summary shown under the page title"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40 border border-border">
+              <span className="text-xs font-semibold">Show link in website footer</span>
+              <Switch checked={newShowInFooter} onCheckedChange={setNewShowInFooter} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setIsNewPageOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleCreateNewPage}
+              disabled={isSaving}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white"
+            >
+              {isSaving ? 'Creating...' : 'Create Page'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
